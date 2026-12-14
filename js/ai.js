@@ -2,10 +2,9 @@
  * ============================================================================
  *  Chloe’s Touch — IA gratuite (bouton « IA » du rail)
  *
- *  1. Détourage GRATUIT dans le navigateur : @imgly/background-removal
- *     (modèle ONNX exécuté sur l'ordinateur, aucune image envoyée, chargé à
- *     la demande ; licence AGPL-3.0). C'est désormais le détourage par
- *     défaut du bouton « Détourer l'image » ; Remove.bg reste disponible.
+ *  1. Détourage GRATUIT dans le navigateur : voir BackgroundRemover
+ *     (app.js, section 8) et js/cutout-worker.js — modèle ISNet hébergé sur
+ *     le site, aucune image envoyée, aucun service externe.
  *  2. Génération d'image : Pollinations (image.pollinations.ai, gratuit,
  *     sans clé) — description, style, format.
  *  3. Texte → vecteur : génération d'une illustration à plat puis
@@ -14,7 +13,6 @@
  */
 'use strict';
 
-const IMGLY_URL = 'https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.4.5/+esm';
 const POLLINATIONS_URL = 'https://image.pollinations.ai/prompt/';
 const AI_ICON = '<path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/><path d="M5 17l.5 1.2 1.2.5-1.2.5L5 20.4l-.5-1.2-1.2-.5 1.2-.5z"/>';
 
@@ -29,59 +27,12 @@ const AI_STYLES = {
 const AI_FORMATS = { square: ['Carré', 1024, 1024], portrait: ['Portrait', 832, 1216], landscape: ['Paysage', 1216, 832] };
 const VECTOR_SUFFIX = ', flat vector illustration, simple bold shapes, few solid colors, clean edges, plain white background, no text, no gradient';
 
-/* ---------- 1. Détourage dans le navigateur ---------- */
-const FreeBgRemoval = {
-  module: null,
-
-  async lib() {
-    this.module ||= import(/* chargement à la demande */ IMGLY_URL).catch((err) => { this.module = null; throw err; });
-    return this.module;
-  },
-
-  async run() {
-    const target = canvas.getActiveObject();
-    if (!isImage(target) || state.isRemovingBg) return;
-    BackgroundRemover.setLoading(true);
-    dom.btnRemoveBgLabel.textContent = 'Détourage IA en cours…';
-    dom.imageNote.textContent = 'Préparation du modèle (le premier détourage télécharge ~40 Mo, ensuite c\'est instantané)…';
-    try {
-      const { removeBackground } = await this.lib();
-      const source = await imageObjectToBlob(target);
-      const blob = await removeBackground(source, {
-        output: { format: 'image/png' },
-        progress: (key, current, total) => {
-          if (!total) return;
-          const pct = Math.round((current / total) * 100);
-          dom.imageNote.textContent = /fetch|download/i.test(key) ? `Téléchargement du modèle… ${pct} %` : `Analyse de l'image… ${pct} %`;
-        },
-      });
-      const cutout = await loadFabricImage(await readFileAsDataURL(blob));
-      if (!canvas.getObjects().includes(target)) { toast('L\'image a été supprimée pendant le détourage.'); return; }
-      replaceImagePreservingTransform(target, cutout);
-      toast('Arrière-plan supprimé (IA gratuite, dans votre navigateur)', 'success');
-    } catch (err) {
-      console.error('[Détourage IA]', err);
-      toast('Le détourage gratuit n\'a pas pu démarrer (connexion ?). Essayez « via Remove.bg ».', 'error', 7000);
-    } finally {
-      BackgroundRemover.setLoading(false);
-    }
-  },
-
+/* ---------- 1. Détourage : aide contextuelle de la tuile Image ---------- */
+const CutoutHints = {
   mountUI() {
-    // Le bouton principal passe au détourage gratuit ; Remove.bg devient l'option
-    const fresh = dom.btnRemoveBg.cloneNode(true);
-    dom.btnRemoveBg.replaceWith(fresh);
-    dom.btnRemoveBg = fresh;
-    dom.btnRemoveBgLabel = fresh.querySelector('#btn-remove-bg-label');
-    fresh.addEventListener('click', () => this.run());
-    fresh.title = 'Détourage IA gratuit, calculé dans votre navigateur';
-    const alt = html('<button class="btn btn-sm btn-block btn-ghost" type="button" id="btn-remove-bg-api" disabled>Détourer via Remove.bg (crédits)</button>');
-    fresh.after(alt);
-    alt.addEventListener('click', () => BackgroundRemover.removeFromSelection());
+    dom.btnRemoveBg.title = 'Détourage IA gratuit, calculé sur votre appareil (aucune image envoyée)';
     Hooks.on('sync', ({ ref, single }) => {
-      alt.disabled = !(single && isImage(ref)) || state.isRemovingBg;
-      alt.hidden = Boolean(state.cropping);
-      if (single && isImage(ref) && !state.isRemovingBg) dom.imageNote.textContent = 'Rognez-la, vectorisez-la ou détourez-la (IA gratuite).';
+      if (single && isImage(ref) && !state.isRemovingBg && !state.cropping) dom.imageNote.textContent = 'Rognez-la, vectorisez-la ou détourez-la (IA gratuite).';
     });
   },
 };
@@ -143,7 +94,7 @@ const AIStudio = {
         </div>
         <div data-ai-pane="cutout" hidden>
           <p>Le détourage gratuit fonctionne <strong>dans votre navigateur</strong> : sélectionnez une image puis « Détourer l'image » dans la tuile Image. Aucune photo n'est envoyée en ligne.</p>
-          <p class="field-note">Le premier détourage télécharge le modèle d'IA (~40 Mo, mis en cache ensuite). Remove.bg reste disponible en option.</p>
+          <p class="field-note">Le premier détourage télécharge le modèle d'IA (46 Mo, une seule fois : il est ensuite gardé par le navigateur et fonctionne hors ligne).</p>
         </div>`,
       foot: '<button class="btn" type="button" id="ai-again" hidden>Autre version</button><button class="btn btn-primary" type="button" id="ai-go">Générer</button>',
     });
@@ -216,7 +167,7 @@ const AIStudio = {
 };
 
 Hooks.on('init', () => {
-  FreeBgRemoval.mountUI();
+  CutoutHints.mountUI();
   const btn = html(`<button class="rail-btn rail-btn-ai" id="btn-ai" type="button" title="IA gratuite : générer une image, texte → vecteur, détourage" aria-label="IA"><svg viewBox="0 0 24 24" aria-hidden="true">${AI_ICON}</svg></button>`);
   $('#btn-library').after(btn);
   btn.addEventListener('click', () => AIStudio.open());

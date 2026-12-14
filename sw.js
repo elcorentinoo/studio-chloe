@@ -5,10 +5,13 @@
  *    directement dans index.html), le logo et les icônes.
  *  - Fichiers de l'app et bibliothèques des CDN : « stale-while-revalidate »
  *    (réponse immédiate depuis le cache, mise à jour en arrière-plan).
- *  - /api/… (détourage Remove.bg) et toute requête non GET : toujours le réseau.
+ *  - Toute requête non GET : toujours le réseau. Le modèle d'IA (models/…) est
+ *    géré par js/cutout-worker.js dans son propre cache (« chloes-touch-models »),
+ *    conservé d'une version à l'autre.
  *  Changer CACHE_VERSION force le renouvellement complet du cache.
  */
 const CACHE_VERSION = 'studio-chloe-0.7.0';
+const KEEP_CACHES = ['chloes-touch-models']; // jamais effacés lors d'une mise à jour
 const CORE = ['./', './index.html', './style.css', './app.js', './logo.svg', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './apple-touch-icon.png'];
 const RUNTIME_HOSTS = ['cdnjs.cloudflare.com', 'cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com'];
@@ -29,7 +32,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter((k) => k !== CACHE_VERSION).map((k) => caches.delete(k)));
+    await Promise.all(keys.filter((k) => k !== CACHE_VERSION && !KEEP_CACHES.includes(k)).map((k) => caches.delete(k)));
     await self.clients.claim();
   })());
 });
@@ -39,7 +42,8 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   const sameOrigin = url.origin === self.location.origin;
-  if (sameOrigin && url.pathname.startsWith('/api/')) return; // fonctions Netlify : réseau seulement
+  if (sameOrigin && url.pathname.startsWith('/models/')) return; // modèle d'IA : cache dédié du worker
+  if (sameOrigin && url.pathname.startsWith('/vendor/onnxruntime')) return; // moteur d'IA (11 Mo) : cache HTTP du navigateur
   if (!sameOrigin && !RUNTIME_HOSTS.includes(url.hostname)) return; // autres services (IA…) : réseau
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_VERSION);

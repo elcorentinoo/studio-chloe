@@ -2,10 +2,6 @@
 [build]
   publish = "."
 
-# Fonctions serveur (proxy Remove.bg) — la clé est dans les variables d'environnement Netlify
-[functions]
-  directory = "netlify/functions"
-
 # Application installable : le service worker doit toujours être revalidé
 [[headers]]
   for = "/sw.js"
@@ -16,3 +12,16 @@
   for = "/manifest.webmanifest"
   [headers.values]
     Content-Type = "application/manifest+json"
+
+# Modèle d'IA du détourage : fichier versionné dans son nom → cache long
+[[headers]]
+  for = "/models/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+    Content-Type = "application/octet-stream"
+
+# Moteur d'IA (onnxruntime-web) : dossier versionné → cache long
+[[headers]]
+  for = "/vendor/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"

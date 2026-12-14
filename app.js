@@ -5,7 +5,7 @@
  * ============================================================================
  *
  *  Organisation du fichier :
- *    1.  Configuration (clé API Remove.bg, styles par défaut)
+ *    1.  Configuration (détourage IA, styles par défaut)
  *    2.  État global & références DOM
  *    3.  Initialisation du canvas Fabric + responsive
  *    3b. Vue : zoom & déplacement (Viewport)
@@ -15,7 +15,7 @@
  *    7.  Import d'images (bouton + glisser-déposer)
  *    7b. Rognage d'image (Cropper)
  *    7c. Presse-papiers : copier / coller / dupliquer (Clipboard)
- *    8.  Détourage via l'API Remove.bg
+ *    8.  Détourage IA dans le navigateur (BackgroundRemover)
  *    8b. Historique : annuler / rétablir (History)
  *    8c. Document : sérialisation & chargement (Doc)
  *    9.  Utilitaires : suppression, effacement, export PNG / SVG
@@ -41,32 +41,19 @@
    1. CONFIGURATION
    ========================================================================== */
 
-/**
- * 🔑 DÉTOURAGE REMOVE.BG — via une fonction Netlify (clé jamais exposée)
- * Le navigateur n'envoie l'image qu'à NOTRE serveur (/api/remove-bg).
- * La fonction netlify/functions/remove-bg.mjs ajoute la clé, lue dans la
- * variable d'environnement Netlify REMOVE_BG_API_KEY, puis appelle Remove.bg.
- * → Pour changer de clé : Netlify → Site configuration → Environment variables.
- *
- * ⚠️ En ouvrant index.html directement (file://), la fonction n'existe pas :
- *    tester le détourage sur le site déployé, ou en local avec `netlify dev`.
- */
-const REMOVE_BG_ENDPOINT = '/api/remove-bg';
-
 /** Version de l'application (affichée dans l'aide ; voir ROADMAP.md › Versions) */
 const APP_VERSION = Object.freeze({ number: '0.7.0', name: 'Pétale' });
 
-/** Au-delà de cette taille, l'image est réduite avant l'envoi (limite des fonctions Netlify ≈ 6 Mo) */
-const UPLOAD_MAX_BYTES = 4 * 1024 * 1024;
-const UPLOAD_MAX_SIDE = 2000;
-
 /**
- * Résolution demandée à Remove.bg :
- *  - 'preview' : basse résolution (≈ 0,25 mégapixel), utilisable avec un compte gratuit
- *  - 'auto' / 'full' : meilleure résolution, consomme des crédits
- * L'image détourée est de toute façon remise aux dimensions affichées sur le canvas.
+ * ✂️ DÉTOURAGE IA — 100 % dans le navigateur (aucun service externe, aucune clé)
+ * Modèle ISNet (Apache-2.0) hébergé sur le site, exécuté par onnxruntime-web
+ * dans un Web Worker (js/cutout-worker.js). Le modèle (46 Mo) est téléchargé
+ * au premier détourage puis gardé dans le cache du navigateur.
  */
-const REMOVE_BG_SIZE = 'preview';
+const CUTOUT_MODEL_URL = 'models/isnet-general-u8-v1.onnx';
+const CUTOUT_WORKER_URL = 'js/cutout-worker.js';
+const CUTOUT_SIZE = 1024;                 // entrée du modèle (carrée)
+const CUTOUT_MAX_PIXELS = 16_000_000;     // limite des canvas sur iPhone / iPad
 
 const ACCEPTED_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
 
@@ -142,7 +129,7 @@ const state = {
   tool: 'select',            // outil actif
   style: { ...DEFAULT_STYLE }, // style courant (suit le dernier réglage, comme dans Illustrator)
   drawing: null,             // forme en cours de tracé : { obj, origin }
-  isRemovingBg: false,       // requête Remove.bg en cours
+  isRemovingBg: false,       // détourage IA en cours
   cropping: null,            // rognage en cours : { img, rect, saved }
   spaceDown: null,           // Espace maintenue (mode « main ») : réglages Fabric mémorisés
   panning: null,             // déplacement de la vue en cours : { x, y }
@@ -949,7 +936,7 @@ const Properties = {
     dom.btnCropTool.disabled = !singleImage || state.isRemovingBg;
     if (!state.isRemovingBg) {
       dom.imageNote.textContent = singleImage
-        ? 'Rognez-la, ou supprimez son arrière-plan via Remove.bg.'
+        ? 'Rognez-la, vectorisez-la ou détourez-la (IA gratuite).'
         : 'Sélectionnez une image pour la rogner ou la détourer.';
     }
 
@@ -1401,51 +1388,143 @@ function insertClone(source, done) {
 }
 
 /* ============================================================================
-   8. DÉTOURAGE — API REMOVE.BG
+   8. DÉTOURAGE IA — DANS LE NAVIGATEUR
    ----------------------------------------------------------------------------
-   Déroulé complet :
-     1. On récupère les pixels de l'image sélectionnée sous forme de Blob
-     2. On les envoie à Remove.bg (POST multipart/form-data, clé dans X-Api-Key)
-     3. L'API renvoie directement un PNG transparent (binaire)
-     4. On le convertit en Data URL et on le charge comme image Fabric
-     5. On remplace l'image d'origine en recopiant position, taille, rotation…
-   Documentation : https://www.remove.bg/api
+   Déroulé :
+     1. On récupère les pixels de l'image sélectionnée (zone rognée comprise)
+     2. On les réduit à 1024 × 1024 sur fond blanc et on les confie au worker
+        (js/cutout-worker.js) qui fait tourner le modèle ISNet
+     3. Le worker renvoie un masque 1024 × 1024 (0 = fond, 255 = sujet)
+     4. Le masque est agrandi à la taille d'origine et sert de transparence
+        (composition « destination-in ») : la netteté de la photo est conservée
+     5. L'image détourée remplace l'originale (position, taille, rotation…)
    ========================================================================== */
 
 const BackgroundRemover = {
+  worker: null,
+  seq: 0,
+  pending: new Map(),
+
+  getWorker() {
+    if (this.worker) return this.worker;
+    this.worker = new Worker(CUTOUT_WORKER_URL);
+    this.worker.onmessage = ({ data }) => this.onMessage(data);
+    this.worker.onerror = (e) => {
+      e.preventDefault?.();
+      this.failAll(new Error(e.message || 'Le moteur de détourage n\'a pas pu démarrer.'));
+      this.worker?.terminate();
+      this.worker = null;
+    };
+    return this.worker;
+  },
+
+  onMessage(msg) {
+    if (msg.type === 'progress') { this.showProgress(msg); return; }
+    const job = this.pending.get(msg.id);
+    if (!job) return;
+    this.pending.delete(msg.id);
+    if (msg.type === 'done') job.resolve(msg.mask);
+    else job.reject(new Error(msg.message));
+  },
+
+  failAll(err) {
+    this.pending.forEach((job) => job.reject(err));
+    this.pending.clear();
+  },
+
+  showProgress({ phase, pct, mb }) {
+    const text = {
+      engine: 'Démarrage du moteur d\'IA…',
+      download: pct >= 0 ? `Téléchargement du modèle d'IA… ${pct} % (une seule fois)` : `Téléchargement du modèle d'IA… ${mb} Mo (une seule fois)`,
+      init: 'Préparation du modèle…',
+      run: 'Détourage en cours… (quelques secondes)',
+    }[phase];
+    if (text) dom.imageNote.textContent = text;
+    if (phase === 'download' && pct >= 0) dom.btnRemoveBgLabel.textContent = `Modèle d'IA… ${pct} %`;
+    if (phase === 'run') dom.btnRemoveBgLabel.textContent = 'Détourage en cours…';
+  },
+
+  /** Envoie 1024 × 1024 pixels RGBA au worker, reçoit le masque */
+  predict(pixels) {
+    const id = ++this.seq;
+    return new Promise((resolve, reject) => {
+      this.pending.set(id, { resolve, reject });
+      const modelUrl = new URL(CUTOUT_MODEL_URL, location.href).href;
+      this.getWorker().postMessage({ id, modelUrl, pixels }, [pixels.buffer]);
+    });
+  },
+
+  /** Détoure une image (Blob) et renvoie un PNG transparent (Blob) */
+  async cutout(blob) {
+    const bitmap = await createImageBitmap(blob);
+    let w = bitmap.width;
+    let h = bitmap.height;
+    if (w * h > CUTOUT_MAX_PIXELS) {
+      const r = Math.sqrt(CUTOUT_MAX_PIXELS / (w * h));
+      w = Math.floor(w * r);
+      h = Math.floor(h * r);
+    }
+
+    // Entrée du modèle : image étirée en 1024 × 1024 sur fond blanc
+    const input = document.createElement('canvas');
+    input.width = CUTOUT_SIZE;
+    input.height = CUTOUT_SIZE;
+    const ictx = input.getContext('2d', { willReadFrequently: true });
+    ictx.fillStyle = '#fff';
+    ictx.fillRect(0, 0, CUTOUT_SIZE, CUTOUT_SIZE);
+    ictx.drawImage(bitmap, 0, 0, CUTOUT_SIZE, CUTOUT_SIZE);
+    const pixels = ictx.getImageData(0, 0, CUTOUT_SIZE, CUTOUT_SIZE).data;
+
+    const mask = await this.predict(pixels);
+
+    // Masque → canvas dont l'opacité vaut le masque
+    const maskCanvas = document.createElement('canvas');
+    maskCanvas.width = CUTOUT_SIZE;
+    maskCanvas.height = CUTOUT_SIZE;
+    const mctx = maskCanvas.getContext('2d');
+    const img = mctx.createImageData(CUTOUT_SIZE, CUTOUT_SIZE);
+    for (let i = 0; i < mask.length; i++) img.data[i * 4 + 3] = mask[i];
+    mctx.putImageData(img, 0, 0);
+
+    // Sortie : photo d'origine, puis on ne garde que là où le masque est opaque
+    const out = document.createElement('canvas');
+    out.width = w;
+    out.height = h;
+    const octx = out.getContext('2d');
+    octx.imageSmoothingQuality = 'high';
+    octx.drawImage(bitmap, 0, 0, w, h);
+    octx.globalCompositeOperation = 'destination-in';
+    octx.drawImage(maskCanvas, 0, 0, w, h);
+    bitmap.close?.();
+
+    return new Promise((resolve, reject) => {
+      out.toBlob((b) => (b ? resolve(b) : reject(new Error('Impossible de créer l\'image détourée.'))), 'image/png');
+    });
+  },
+
   async removeFromSelection() {
     const target = canvas.getActiveObject();
     if (!isImage(target) || state.isRemovingBg) return;
 
-    if (location.protocol === 'file:') {
-      toast('Le détourage fonctionne sur le site en ligne (Netlify), pas en ouvrant le fichier en local.', 'error', 6000);
-      return;
-    }
-
     this.setLoading(true);
     try {
-      // Étape 1 — pixels source (réduits si le fichier est trop lourd pour la fonction)
-      const sourceBlob = await shrinkIfTooLarge(await imageObjectToBlob(target));
+      const resultBlob = await this.cutout(await imageObjectToBlob(target));
+      // Data URL (et non blob:) pour rester intégrable dans l'export SVG et les projets
+      const cutoutImg = await loadFabricImage(await readFileAsDataURL(resultBlob));
 
-      // Étapes 2 & 3 — appel API, réponse = PNG détouré
-      const resultBlob = await callRemoveBgApi(sourceBlob);
-
-      // Étape 4 — Data URL (et non blob:) pour rester intégrable dans l'export SVG
-      const dataUrl = await readFileAsDataURL(resultBlob);
-      const cutout = await loadFabricImage(dataUrl);
-
-      // L'utilisateur a pu supprimer l'image pendant la requête
+      // L'utilisateur a pu supprimer l'image pendant le calcul
       if (!canvas.getObjects().includes(target)) {
         toast("L'image a été supprimée pendant le détourage : résultat ignoré.");
         return;
       }
-
-      // Étape 5 — remplacement à l'identique
-      replaceImagePreservingTransform(target, cutout);
-      toast('Arrière-plan supprimé', 'success');
+      replaceImagePreservingTransform(target, cutoutImg);
+      toast('Arrière-plan supprimé — calculé sur votre appareil', 'success');
     } catch (err) {
-      console.error('[Remove.bg]', err);
-      toast(err.message || 'Échec du détourage.', 'error', 6000);
+      console.error('[Détourage IA]', err);
+      const offline = !navigator.onLine;
+      toast(offline
+        ? 'Détourage impossible hors ligne la première fois (le modèle d\'IA doit être téléchargé une fois).'
+        : `Le détourage a échoué : ${err.message || 'erreur inconnue'}`, 'error', 7000);
     } finally {
       this.setLoading(false);
     }
@@ -1457,7 +1536,7 @@ const BackgroundRemover = {
     dom.btnRemoveBg.classList.toggle('is-loading', isLoading);
     dom.btnRemoveBg.setAttribute('aria-busy', String(isLoading));
     dom.btnRemoveBgLabel.textContent = isLoading ? 'Détourage en cours…' : "Détourer l'image";
-    if (isLoading) dom.imageNote.textContent = 'Envoi à Remove.bg, quelques secondes…';
+    if (isLoading) dom.imageNote.textContent = 'Détourage IA sur votre appareil…';
     Properties.sync();
   },
 };
@@ -1497,80 +1576,6 @@ async function imageObjectToBlob(imgObj) {
       'image/png',
     );
   });
-}
-
-/**
- * Réduit une image trop lourde pour transiter par la fonction Netlify.
- * Le résultat est de toute façon réaffiché aux dimensions de l'image sur le canvas.
- */
-async function shrinkIfTooLarge(blob) {
-  if (blob.size <= UPLOAD_MAX_BYTES) return blob;
-  const bitmap = await createImageBitmap(blob);
-  const ratio = Math.min(1, UPLOAD_MAX_SIDE / Math.max(bitmap.width, bitmap.height));
-  const off = document.createElement('canvas');
-  off.width = Math.round(bitmap.width * ratio);
-  off.height = Math.round(bitmap.height * ratio);
-  off.getContext('2d').drawImage(bitmap, 0, 0, off.width, off.height);
-  bitmap.close?.();
-  return new Promise((resolve, reject) => {
-    off.toBlob((b) => (b ? resolve(b) : reject(new Error("Impossible de réduire l'image."))), 'image/png');
-  });
-}
-
-/**
- * Envoie l'image à la fonction Netlify (qui relaie à Remove.bg) et renvoie le PNG détouré (Blob).
- * @param {Blob} imageBlob — image source
- * @returns {Promise<Blob>}
- */
-async function callRemoveBgApi(imageBlob) {
-  // 1. Corps multipart/form-data
-  const formData = new FormData();
-  formData.append('image_file', imageBlob, 'source');
-  formData.append('size', REMOVE_BG_SIZE);
-  formData.append('format', 'png'); // PNG = conserve la transparence
-
-  // 2. Envoi à notre fonction Netlify (aucune clé côté navigateur).
-  //    On ne définit PAS Content-Type : le navigateur l'ajoute
-  //    automatiquement avec le « boundary » nécessaire au multipart.
-  let response;
-  try {
-    response = await fetch(REMOVE_BG_ENDPOINT, {
-      method: 'POST',
-      body: formData,
-    });
-  } catch (networkError) {
-    // Erreur réseau, hors-ligne, ou requête bloquée par le navigateur (CORS / extension)
-    throw new Error('Impossible de joindre Remove.bg : vérifiez votre connexion.');
-  }
-
-  // 3. Erreurs HTTP : Remove.bg renvoie un JSON { errors: [{ title, code }] }
-  if (!response.ok) {
-    throw new Error(await describeRemoveBgError(response));
-  }
-
-  // 4. Succès : le corps de la réponse EST l'image PNG
-  return response.blob();
-}
-
-/** Traduit une erreur Remove.bg en message lisible */
-async function describeRemoveBgError(response) {
-  let apiMessage = '';
-  try {
-    const data = await response.json();
-    apiMessage = (data?.errors || []).map((e) => e.title).filter(Boolean).join(' — ');
-  } catch { /* corps non JSON : on garde le message générique */ }
-
-  const known = {
-    400: 'Requête refusée par Remove.bg',
-    402: 'Crédits Remove.bg épuisés',
-    403: 'Clé API invalide ou non autorisée',
-    404: 'Fonction de détourage introuvable (site non déployé sur Netlify ?)',
-    413: 'Image trop lourde',
-    500: 'Erreur du serveur de détourage',
-    429: 'Trop de requêtes, patientez quelques secondes',
-  };
-  const base = known[response.status] || `Erreur Remove.bg (${response.status})`;
-  return apiMessage ? `${base} : ${apiMessage}` : base;
 }
 
 /**

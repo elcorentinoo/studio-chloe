@@ -4,7 +4,7 @@
 
 Éditeur vectoriel dans le navigateur, façon Illustrator : formes, plume et courbure, crayon, pinceaux artistiques, texte avancé (sur tracé, dans une forme, vectorisation, toutes les Google Fonts), Pathfinder, concepteur de forme, masques, symboles et couleurs globales, motifs, dégradés, effets de déformation, plans de travail multiples, import PDF / .ai / SVG, exports (PNG, JPG, WebP, SVG optimisé, PDF avec fonds perdus), IA gratuite (détourage local, génération d'images), collaboration en direct, application installable (PWA).
 
-- **Stack** : HTML / CSS / JavaScript vanilla + [Fabric.js 5.3](http://fabricjs.com/) (CDN). Bibliothèques gratuites chargées à la demande : paper.js, opentype.js, pdf.js, jsPDF, JSZip, ImageTracer, Yjs + y-webrtc, @imgly/background-removal.
+- **Stack** : HTML / CSS / JavaScript vanilla + [Fabric.js 5.3](http://fabricjs.com/) (CDN). Bibliothèques gratuites chargées à la demande : paper.js, opentype.js, pdf.js, jsPDF, JSZip, ImageTracer, Yjs + y-webrtc. Détourage : onnxruntime-web + modèle ISNet, hébergés dans `vendor/` et `models/`.
 - **Déploiement** : site statique, aucun build — Netlify publie la branche `main` (voir `netlify.toml`).
 
 ## Raccourcis
@@ -36,8 +36,7 @@ Liste complète dans l'app : bouton **i** (ou touche **?**).
 Les projets sont sauvegardés automatiquement dans le navigateur (IndexedDB), chiffrables par empreinte. Feuille de route : `ROADMAP.md`.
 
 ## Détourage
-- **Par défaut : IA gratuite dans le navigateur** (@imgly/background-removal, licence AGPL-3.0) : l'image ne quitte pas l'ordinateur ; le premier détourage télécharge le modèle (~40 Mo, mis en cache).
-- **Option Remove.bg** : le navigateur envoie l'image à une fonction Netlify (`netlify/functions/remove-bg.mjs`, route `/api/remove-bg`) qui ajoute la clé côté serveur. Configuration : Netlify → Site configuration → Environment variables → `REMOVE_BG_API_KEY`. La clé n'est jamais dans le dépôt. En local : `netlify dev`.
+- **100 % dans le navigateur, sans service externe ni clé** : modèle ISNet (Apache-2.0, `models/`, 46 Mo, voir `models/README.md`) exécuté par onnxruntime-web (MIT, `vendor/`) dans un Web Worker (`js/cutout-worker.js`). L'image ne quitte pas l'appareil ; le modèle est téléchargé au premier détourage puis gardé en cache (« chloes-touch-models »).
 
 ## IA, collaboration, application
 - **Génération d'images** : service gratuit Pollinations (sans clé) ; « Texte → vecteur » vectorise automatiquement le résultat.

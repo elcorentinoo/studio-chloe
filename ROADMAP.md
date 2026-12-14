@@ -12,9 +12,22 @@ Numérotation `majeure.mineure.correctif` ; chaque version mineure porte le nom 
 | 0.5.0 | Bourgeon | Le quotidien façon Illustrator : panneau Transformation, isolation, sélection directe dans les groupes, Sélection › Même, modes de fusion, styles de texte, recoloration, effets modifiables |
 | 0.6.0 | Fleur | Formes dynamiques, calques en dossiers, Joindre / Moyenne, outil Dégradé, styles graphiques, export des éléments, répétition modifiable, habillage du texte |
 | 0.7.0 | Pétale | Nouvelle identité : Chloe’s Touch, monogramme C·T, palette rose / rouge, Bodoni Moda |
+| 0.8.0 | Pollen | Polices Google + Fontshare, unités en mm, mesures, détourage 100 % navigateur, sauvegarde en fichier, recherche ⌘K, contrôle avant impression |
 | 1.0.0 | Fruit | *(prévue)* Version complète et stable |
 
 ## ✅ Publié
+**0.8.0 « Pollen » — décembre 2026**
+- Navigateur de polices (tuile Texte, bouton « Aa » du rail, ⌘⇧F) : ~1 900 polices Google Fonts + ~100 polices pro Fontshare, gratuites même en usage commercial ; recherche, sources, catégories, aperçu avec son propre texte, favoris ★, récentes ; la police s'applique sans fermer la fenêtre
+- Polices sûres à l'ouverture : polices d'un projet chargées dès l'ouverture, police introuvable signalée avec un remplaçant proposé
+- Unité du document (px / mm / cm, mm par défaut en impression) : panneau Transformation (saisie « 50mm », « 2 cm »), règles, tuile Page, format sur mesure en mm
+- Bulle de mesure pendant la manipulation (L × H, X / Y, angle) ; Maj + glisser : déplacement horizontal, vertical ou à 45°
+- Mesures entre objets pendant un déplacement + aimant « espacements égaux »
+- Détourage refait, 100 % dans le navigateur : modèle ISNet (Apache-2.0) et moteur onnxruntime-web hébergés sur le site, calcul en arrière-plan ; Remove.bg, la fonction Netlify et la clé supprimés
+- Sauvegarde en fichier .ctouch (⌘⇧S, ou tous les projets depuis la galerie), réouverture par la galerie / ⌘K / glisser-déposer, rappel si pas de copie depuis 14 jours ; ⌘S confirme l'enregistrement automatique
+- Recherche d'outils et de commandes ⌘K (sans accents, mots-clés, récentes)
+- Contrôle avant impression (automatique avant un PDF) : images floues (dpi réels), texte près de la coupe ou trop petit, objet hors page, trait trop fin, police non chargée, conseil fonds perdus
+- Démarrage plus léger (polices du menu non bloquantes, scripts différés, bibliothèque chargée à l'ouverture) ; affichage corrigé sur portable, iPad et iPhone ; audit automatisé de tous les outils
+
 **0.7.0 « Pétale » — octobre 2026**
 - Nouveau nom : Chloe’s Touch (projets, réglages et liens existants conservés)
 - Nouveau logo : monogramme C·T vectorisé (barre du haut, page vide, galerie, icônes de l'application installée, favicon)
@@ -112,5 +125,4 @@ Numérotation `majeure.mineure.correctif` ; chaque version mineure porte le nom 
 ## 📋 Non retenues pour l'instant
 | Feature | Notes |
 | --- | --- |
-| Sauvegarde de secours (fichier) | Recommandée : les projets vivent dans le navigateur ; vider ses données de navigation les efface |
 | Synchro entre appareils & lien de partage | Netlify Functions + Netlify Blobs ; vérification de la passkey côté serveur |

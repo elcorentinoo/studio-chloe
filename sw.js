@@ -10,7 +10,7 @@
  *    conservé d'une version à l'autre.
  *  Changer CACHE_VERSION force le renouvellement complet du cache.
  */
-const CACHE_VERSION = 'studio-chloe-0.7.0';
+const CACHE_VERSION = 'studio-chloe-0.8.0';
 const KEEP_CACHES = ['chloes-touch-models']; // jamais effacés lors d'une mise à jour
 const CORE = ['./', './index.html', './style.css', './app.js', './logo.svg', './manifest.webmanifest', './js/library-data.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './apple-touch-icon.png'];

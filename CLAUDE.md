@@ -3,8 +3,8 @@
 ## Projet
 App web d'édition vectorielle façon Adobe Illustrator, pour Corentin (francophone : réponds en français).
 Site statique déployé sur Netlify (branché sur ce dépôt GitHub), sans build : `index.html`, `style.css`, `app.js`, `logo.svg`, `js/*.js`.
-PWA : `manifest.webmanifest`, `sw.js` (stale-while-revalidate, réseau pour `/api/`), icônes dans `icons/`.
-Détourage : fonction Netlify `netlify/functions/remove-bg.mjs` (route `/api/remove-bg`), clé dans la variable d'env `REMOVE_BG_API_KEY`. **Ne jamais écrire de clé API dans le code.**
+PWA : `manifest.webmanifest`, `sw.js` (stale-while-revalidate ; `models/` et `vendor/onnxruntime*` hors cache SW), icônes dans `icons/`.
+Détourage : 100 % navigateur — `js/cutout-worker.js` (Web Worker) + `vendor/onnxruntime-web-1.22.0/` + `models/isnet-general-u8-v1.onnx` (ISNet Apache-2.0, MaxPool ceil_mode=0, quantifié uint8 ; voir `models/README.md`). Aucune fonction Netlify, aucune clé. **Ne jamais écrire de clé API dans le code.**
 
 ## Architecture de `app.js` (sections numérotées dans le fichier)
 1. Configuration (endpoint du détourage, styles par défaut)
@@ -14,7 +14,7 @@ Détourage : fonction Netlify `netlify/functions/remove-bg.mjs` (route `/api/rem
 5. `Tools` — registre d'outils (activate / deactivate / onMouseDown / onMouseMove / onMouseUp). Un exemple d'outil « Plume » (Bézier) est esquissé en commentaire.
 6. `Properties` — panneau de droite (sync / apply)
 7. `ImageImporter` — bouton + glisser-déposer ; 7b. `Cropper` — rognage non destructif (cropX/cropY) ; 7c. `Clipboard` — copier / coller (images, objets, texte) / dupliquer
-8. `BackgroundRemover` — détourage via la fonction Netlify ; 8b. `History` — annuler/rétablir par instantanés JSON (debounce) ; 8c. `Autosave` — sauvegarde IndexedDB à chaque étape
+8. `BackgroundRemover` — détourage IA local (worker ISNet) ; 8b. `History` — annuler/rétablir par instantanés JSON (debounce) ; 8c. `Autosave` — sauvegarde IndexedDB à chaque étape
 9. Utilitaires (suppression, effacer tout, export PNG/SVG)
 10. Thème clair/sombre (localStorage) & barre d'état ; 10b. `TextStyle` (gras/italique/souligné, `ensureFont`) & `Help` (fenêtre des raccourcis)
 11. Raccourcis clavier ; 12. Helpers (`Sheet` fenêtres, `loadScript`, `html`, `escapeHTML`) ; 13. Démarrage (`DOMContentLoaded`)
@@ -45,7 +45,7 @@ Pendant un aperçu (fenêtres d'effets), `History.flush()` puis `History.restori
 - `symbols.js` — symboles liés, couleurs globales (onglet Symboles) · `patterns.js` — motifs · `gradient-pro.js` — dégradés radiaux / multi-arrêts, dégradé de formes
 - `distort.js` — déformation par enveloppe, transformation répétée · `print.js` — CMJN, fonds perdus et traits de coupe
 - `import-export.js` — import SVG / PDF / .ai (pdf.js), SVG optimisé · `typography.js` — catalogue Google Fonts, réglages typographiques
-- `ai.js` — détourage local (@imgly), génération Pollinations, texte → vecteur · `collab.js` — collaboration Yjs + y-webrtc · `pwa.js` — service worker, tactile, tiroir mobile, partage
+- `ai.js` — génération Pollinations, texte → vecteur, aide du détourage · `collab.js` — collaboration Yjs + y-webrtc · `pwa.js` — service worker, tactile, tiroir mobile, partage
 - `transform-panel.js` — panneau Transformation (X/Y/L/H/angle, point de référence) · `isolation.js` — mode isolation des groupes + flèche blanche dans les groupes
 - `select-same.js` — Sélection › Même, inverser · `blend.js` — modes de fusion (mix-blend-mode en SVG) · `text-styles.js` — styles de paragraphe / caractère (`Doc.extras.textStyles`)
 - `recolor.js` — Recolorer la composition · `live-fx.js` — effets modifiables (`obj.liveFx`, rendu à l'affichage, `FxGeo`)
@@ -53,6 +53,12 @@ Pendant un aperçu (fenêtres d'effets), `History.flush()` puis `History.restori
 - `gradient-tool.js` — outil Dégradé (G) · `graphic-styles.js` — styles graphiques · `asset-export.js` — export des éléments ⌘⌥E (`assetName`)
 - `repeat.js` — répétition radiale / grille / miroir (`group.repeat`) · `text-wrap.js` — habillage du texte (`textWrap`, surcharge du retour à la ligne des Textbox)
 - `direct-pro.js` — flèche blanche : sélection de points (`DirectPro.sel`), cadre, flèches, Suppr
+- `units.js` — `Units` : unité du document (`state.page.unit` px / mm / cm, dpi de la page), `Units.parse/format/toPx/toUnit`, bulle de mesure ; hook `unitChange`
+- `backup.js` — sauvegarde `.ctouch` (projet ⌘⇧S / tous), import (galerie, glisser-déposer), rappel 14 jours
+- `preflight.js` — contrôle avant impression (`Preflight.scan/open`, automatique avant un export PDF)
+- `palette.js` — recherche ⌘K (`Palette` : commandes choisies + `Tools` + boutons visibles)
+- `cutout-worker.js` — worker du détourage (onnxruntime-web)
+- `typography.js` — `FontCatalog` (Google Fonts via Fontsource + Fontshare, favoris, récentes, `fileURL` pour vectoriser les polices Fontshare) et `FontGuard` (polices du document à l'ouverture)
 
 Performances : `ImagePool` (app.js) — l'historique référence les images (`pool:N`) au lieu de les recopier ; `ImagePool.expand()` avant toute sortie (sauvegarde projet). Les formes simples n'ont pas de cache objet (`objectCaching = false`).
 

@@ -4,7 +4,7 @@
 App web d'édition vectorielle façon Adobe Illustrator, pour Corentin (francophone : réponds en français).
 Site statique déployé sur Netlify (branché sur ce dépôt GitHub), sans build : `index.html`, `style.css`, `app.js`, `logo.svg`, `js/*.js`.
 PWA : `manifest.webmanifest`, `sw.js` (stale-while-revalidate ; `models/` et `vendor/onnxruntime*` hors cache SW), icônes dans `icons/`.
-Détourage : 100 % navigateur — `js/cutout-worker.js` (Web Worker) + `vendor/onnxruntime-web-1.22.0/` + `models/isnet-general-u8-v1.onnx` (ISNet Apache-2.0, MaxPool ceil_mode=0, quantifié uint8 ; voir `models/README.md`). Aucune fonction Netlify, aucune clé. **Ne jamais écrire de clé API dans le code.**
+Détourage : 100 % navigateur — `js/cutout-worker.js` (Web Worker) + `vendor/onnxruntime-web-1.22.0/` + `models/isnet-general-u8-v1.onnx.part1/.part2` (ISNet, réassemblé par le worker ; Apache-2.0, MaxPool ceil_mode=0, quantifié uint8 ; voir `models/README.md`). Aucune fonction Netlify, aucune clé. **Ne jamais écrire de clé API dans le code.**
 
 ## Architecture de `app.js` (sections numérotées dans le fichier)
 1. Configuration (endpoint du détourage, styles par défaut)

@@ -47,10 +47,12 @@ const APP_VERSION = Object.freeze({ number: '0.8.0', name: 'Pollen' });
 /**
  * ✂️ DÉTOURAGE IA — 100 % dans le navigateur (aucun service externe, aucune clé)
  * Modèle ISNet (Apache-2.0) hébergé sur le site, exécuté par onnxruntime-web
- * dans un Web Worker (js/cutout-worker.js). Le modèle (46 Mo) est téléchargé
- * au premier détourage puis gardé dans le cache du navigateur.
+ * dans un Web Worker (js/cutout-worker.js). Le modèle (46 Mo, en deux morceaux
+ * pour l'hébergement) est téléchargé au premier détourage, réassemblé, puis
+ * gardé dans le cache du navigateur.
  */
-const CUTOUT_MODEL_URL = 'models/isnet-general-u8-v1.onnx';
+const CUTOUT_MODEL_URL = 'models/isnet-general-u8-v1.onnx'; // clé du cache (modèle réassemblé)
+const CUTOUT_MODEL_PARTS = ['models/isnet-general-u8-v1.onnx.part1', 'models/isnet-general-u8-v1.onnx.part2'];
 const CUTOUT_WORKER_URL = 'js/cutout-worker.js';
 const CUTOUT_SIZE = 1024;                 // entrée du modèle (carrée)
 const CUTOUT_MAX_PIXELS = 16_000_000;     // limite des canvas sur iPhone / iPad
@@ -1450,7 +1452,8 @@ const BackgroundRemover = {
     return new Promise((resolve, reject) => {
       this.pending.set(id, { resolve, reject });
       const modelUrl = new URL(CUTOUT_MODEL_URL, location.href).href;
-      this.getWorker().postMessage({ id, modelUrl, pixels }, [pixels.buffer]);
+      const parts = CUTOUT_MODEL_PARTS.map((p) => new URL(p, location.href).href);
+      this.getWorker().postMessage({ id, modelUrl, parts, pixels }, [pixels.buffer]);
     });
   },
 

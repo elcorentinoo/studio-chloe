@@ -140,3 +140,16 @@ Hooks.on('init', () => {
   Pwa.mountDrawer();
   Pwa.extendExport();
 });
+
+/* Rail : indique qu'il reste des outils plus bas / plus haut (petits écrans) */
+Hooks.on('boot', () => {
+  const rail = $('.rail');
+  if (!rail) return;
+  const update = () => {
+    rail.classList.toggle('has-more', rail.scrollTop + rail.clientHeight < rail.scrollHeight - 4);
+    rail.classList.toggle('has-more-top', rail.scrollTop > 4);
+  };
+  rail.addEventListener('scroll', update, { passive: true });
+  new ResizeObserver(update).observe(rail);
+  update();
+});

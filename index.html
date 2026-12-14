@@ -9,8 +9,12 @@
   <!-- Polices : Bodoni Moda (marque, grands titres), Outfit (titres d’interface, chiffres) + Inter (interface) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <!-- + typographies proposées dans le panneau Texte (les fichiers ne sont téléchargés qu'à l'usage) -->
-  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;1,400;1,700&family=Bodoni+Moda:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=Outfit:wght@400;500;600;700&family=Montserrat:ital,wght@0,400;0,700;1,400;1,700&family=Poppins:ital,wght@0,400;0,700;1,400;1,700&family=Space+Grotesk:wght@400;700&family=Oswald:wght@400;700&family=Playfair+Display:ital,wght@0,400;0,700;1,400;1,700&family=Lora:ital,wght@0,400;0,700;1,400;1,700&family=DM+Serif+Display:ital@0;1&family=Bebas+Neue&family=Archivo+Black&family=Lobster&family=Pacifico&family=Dancing+Script:wght@400;700&family=Caveat:wght@400;700&display=swap" rel="stylesheet">
+  <!-- Polices de l'interface : nécessaires au premier affichage -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,500;0,600;0,700;1,400;1,700&family=Bodoni+Moda:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Typographies du menu Police : chargées sans bloquer l'affichage (les fichiers ne sont téléchargés qu'à l'usage) -->
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,400;0,700;1,400;1,700&family=Poppins:ital,wght@0,400;0,700;1,400;1,700&family=Space+Grotesk:wght@400;700&family=Oswald:wght@400;700&family=Playfair+Display:ital,wght@0,400;0,700;1,400;1,700&family=Lora:ital,wght@0,400;0,700;1,400;1,700&family=DM+Serif+Display:ital@0;1&family=Bebas+Neue&family=Archivo+Black&family=Lobster&family=Pacifico&family=Dancing+Script:wght@400;700&family=Caveat:wght@400;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <!-- Moteur du canvas : téléchargé dès la lecture de l'en-tête -->
+  <link rel="preload" as="script" href="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.0/fabric.min.js">
 
   <link rel="icon" type="image/svg+xml" href="logo.svg">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -425,70 +429,69 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <!-- Fabric.js 5.3 (API à callbacks, simple à utiliser en JS vanilla) -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.0/fabric.min.js"></script>
-  <script src="app.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.0/fabric.min.js" defer></script>
+  <script src="app.js" defer></script>
   <!-- Modules (même portée globale que app.js, branchés via Hooks / Keys / Tools) -->
-  <script src="js/geometry.js"></script>
-  <script src="js/arrange.js"></script>
-  <script src="js/guides.js"></script>
-  <script src="js/transform.js"></script>
-  <script src="js/style-fx.js"></script>
-  <script src="js/formats.js"></script>
-  <script src="js/units.js"></script>
-  <script src="js/backup.js"></script>
-  <script src="js/preflight.js"></script>
-  <script src="js/palette.js"></script>
-  <script src="js/pen.js"></script>
-  <script src="js/toolbox.js"></script>
-  <script src="js/direct.js"></script>
-  <script src="js/select-tools.js"></script>
-  <script src="js/shapes-plus.js"></script>
-  <script src="js/curvature.js"></script>
-  <script src="js/anchors.js"></script>
-  <script src="js/pencil.js"></script>
-  <script src="js/width-tool.js"></script>
-  <script src="js/liquify.js"></script>
-  <script src="js/paint.js"></script>
-  <script src="js/graph.js"></script>
-  <script src="js/slices.js"></script>
-  <script src="js/pathfinder.js"></script>
-  <script src="js/masks.js"></script>
-  <script src="js/text-pro.js"></script>
-  <script src="js/artboards.js"></script>
-  <script src="js/shape-builder.js"></script>
-  <script src="js/stroke-pro.js"></script>
-  <script src="js/offset.js"></script>
-  <script src="js/symbols.js"></script>
-  <script src="js/import-export.js"></script>
-  <script src="js/typography.js"></script>
-  <script src="js/appearance.js"></script>
-  <script src="js/distort.js"></script>
-  <script src="js/patterns.js"></script>
-  <script src="js/print.js"></script>
-  <script src="js/brushes.js"></script>
-  <script src="js/gradient-pro.js"></script>
-  <script src="js/quickcrop.js"></script>
-  <script src="js/library-data.js"></script>
-  <script src="js/library.js"></script>
-  <script src="js/ai.js"></script>
-  <script src="js/collab.js"></script>
-  <script src="js/pwa.js"></script>
-  <script src="js/transform-panel.js"></script>
-  <script src="js/isolation.js"></script>
-  <script src="js/select-same.js"></script>
-  <script src="js/blend.js"></script>
-  <script src="js/text-styles.js"></script>
-  <script src="js/recolor.js"></script>
-  <script src="js/live-fx.js"></script>
-  <script src="js/join.js"></script>
-  <script src="js/dynamic-shapes.js"></script>
-  <script src="js/layer-folders.js"></script>
-  <script src="js/gradient-tool.js"></script>
-  <script src="js/graphic-styles.js"></script>
-  <script src="js/asset-export.js"></script>
-  <script src="js/repeat.js"></script>
-  <script src="js/text-wrap.js"></script>
-  <script src="js/direct-pro.js"></script>
-  <script src="js/projects.js"></script>
+  <script src="js/geometry.js" defer></script>
+  <script src="js/arrange.js" defer></script>
+  <script src="js/guides.js" defer></script>
+  <script src="js/transform.js" defer></script>
+  <script src="js/style-fx.js" defer></script>
+  <script src="js/formats.js" defer></script>
+  <script src="js/units.js" defer></script>
+  <script src="js/backup.js" defer></script>
+  <script src="js/preflight.js" defer></script>
+  <script src="js/palette.js" defer></script>
+  <script src="js/pen.js" defer></script>
+  <script src="js/toolbox.js" defer></script>
+  <script src="js/direct.js" defer></script>
+  <script src="js/select-tools.js" defer></script>
+  <script src="js/shapes-plus.js" defer></script>
+  <script src="js/curvature.js" defer></script>
+  <script src="js/anchors.js" defer></script>
+  <script src="js/pencil.js" defer></script>
+  <script src="js/width-tool.js" defer></script>
+  <script src="js/liquify.js" defer></script>
+  <script src="js/paint.js" defer></script>
+  <script src="js/graph.js" defer></script>
+  <script src="js/slices.js" defer></script>
+  <script src="js/pathfinder.js" defer></script>
+  <script src="js/masks.js" defer></script>
+  <script src="js/text-pro.js" defer></script>
+  <script src="js/artboards.js" defer></script>
+  <script src="js/shape-builder.js" defer></script>
+  <script src="js/stroke-pro.js" defer></script>
+  <script src="js/offset.js" defer></script>
+  <script src="js/symbols.js" defer></script>
+  <script src="js/import-export.js" defer></script>
+  <script src="js/typography.js" defer></script>
+  <script src="js/appearance.js" defer></script>
+  <script src="js/distort.js" defer></script>
+  <script src="js/patterns.js" defer></script>
+  <script src="js/print.js" defer></script>
+  <script src="js/brushes.js" defer></script>
+  <script src="js/gradient-pro.js" defer></script>
+  <script src="js/quickcrop.js" defer></script>
+  <script src="js/library.js" defer></script>
+  <script src="js/ai.js" defer></script>
+  <script src="js/collab.js" defer></script>
+  <script src="js/pwa.js" defer></script>
+  <script src="js/transform-panel.js" defer></script>
+  <script src="js/isolation.js" defer></script>
+  <script src="js/select-same.js" defer></script>
+  <script src="js/blend.js" defer></script>
+  <script src="js/text-styles.js" defer></script>
+  <script src="js/recolor.js" defer></script>
+  <script src="js/live-fx.js" defer></script>
+  <script src="js/join.js" defer></script>
+  <script src="js/dynamic-shapes.js" defer></script>
+  <script src="js/layer-folders.js" defer></script>
+  <script src="js/gradient-tool.js" defer></script>
+  <script src="js/graphic-styles.js" defer></script>
+  <script src="js/asset-export.js" defer></script>
+  <script src="js/repeat.js" defer></script>
+  <script src="js/text-wrap.js" defer></script>
+  <script src="js/direct-pro.js" defer></script>
+  <script src="js/projects.js" defer></script>
 </body>
 </html>

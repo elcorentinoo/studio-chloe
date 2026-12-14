@@ -1352,3 +1352,33 @@ body.is-locked .app { visibility: hidden; }
 .backup-nudge { position: fixed; left: 50%; bottom: 84px; z-index: 60; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; max-width: min(640px, calc(100vw - 24px)); padding: 10px 10px 10px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--glass-strong, #fff); box-shadow: 0 16px 40px -16px rgba(74, 22, 24, .4); font-size: 13px; }
 .backup-nudge span { flex: 1; }
 @media (max-width: 720px) { .backup-nudge { flex-wrap: wrap; bottom: 12px; } .cmdk { margin-top: 6vh; } }
+
+/* Barre du haut : place pour « Rechercher » (0.8.0) */
+@media (max-width: 1600px) {
+  .cmdk-trigger span, .cmdk-trigger kbd { display: none; }
+  .cmdk-trigger { padding: 0 16px; }
+}
+@media (max-width: 1360px) {
+  .status-pill { display: none; }
+  .topbar { grid-template-columns: auto 1fr; }
+}
+@media (max-width: 720px) {
+  /* Si les boutons ne tiennent pas : la barre défile au lieu d'être coupée */
+  .topbar-actions { justify-self: stretch; justify-content: flex-end; overflow-x: auto; scrollbar-width: none; }
+  .topbar-actions::-webkit-scrollbar { display: none; }
+  .topbar-actions > * { flex-shrink: 0; }
+  .cmdk-trigger { padding: 0 13px; }
+}
+
+/* Rail : un dégradé en bas signale les outils cachés (faire défiler) */
+.rail.has-more { mask-image: linear-gradient(to bottom, #000 calc(100% - 36px), transparent); -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 36px), transparent); }
+.rail.has-more-top { mask-image: linear-gradient(to top, #000 calc(100% - 36px), transparent); -webkit-mask-image: linear-gradient(to top, #000 calc(100% - 36px), transparent); }
+.rail.has-more.has-more-top { mask-image: linear-gradient(to bottom, transparent, #000 36px, #000 calc(100% - 36px), transparent); -webkit-mask-image: linear-gradient(to bottom, transparent, #000 36px, #000 calc(100% - 36px), transparent); }
+@media (max-width: 1120px) { .export-pill .switch .hide-sm { display: none; } }
+/* Panneau plus étroit (tablettes, portables) : onglets et champs Transformation qui tiennent */
+@media (max-width: 1180px) {
+  .panel-tabs .tab { padding: 0 8px; font-size: 13px; }
+  .tf-grid { grid-template-columns: 34px 1fr 46px; gap: 4px; }
+  .tf-field .input { padding: 0 3px; font-size: 11px; }
+  .tf-field span { width: 8px; font-size: 10px; }
+}

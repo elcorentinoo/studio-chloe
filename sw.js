@@ -12,7 +12,7 @@
  */
 const CACHE_VERSION = 'studio-chloe-0.7.0';
 const KEEP_CACHES = ['chloes-touch-models']; // jamais effacés lors d'une mise à jour
-const CORE = ['./', './index.html', './style.css', './app.js', './logo.svg', './manifest.webmanifest',
+const CORE = ['./', './index.html', './style.css', './app.js', './logo.svg', './manifest.webmanifest', './js/library-data.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './apple-touch-icon.png'];
 const RUNTIME_HOSTS = ['cdnjs.cloudflare.com', 'cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 

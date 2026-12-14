@@ -201,7 +201,11 @@ const Library = {
   tab: 'templates',
   thumbs: {},
 
-  open(tab = this.tab) {
+  async open(tab = this.tab) {
+    // Icônes (44 Ko) chargées à la première ouverture seulement : démarrage plus léger
+    if (typeof ICON_LIBRARY === 'undefined') {
+      try { await loadScript('js/library-data.js'); } catch { return toast('Bibliothèque indisponible : vérifiez votre connexion.', 'error'); }
+    }
     if (!this.sheet) this.build();
     this.show(tab);
     this.sheet.open();

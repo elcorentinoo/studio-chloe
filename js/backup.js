@@ -112,7 +112,7 @@ const Backup = {
     if (opened) toast(`« ${opened.name} » ouvert depuis le fichier`, 'success');
     else {
       toast(`${projects.length} projets ajoutés à « Mes projets »`, 'success');
-      if (window.Gallery) Gallery.open();
+      if (typeof Gallery !== 'undefined') Gallery.open();
     }
   },
 

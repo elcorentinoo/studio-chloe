@@ -12,10 +12,19 @@ Numérotation `majeure.mineure.correctif` ; chaque version mineure porte le nom 
 | 0.5.0 | Bourgeon | Le quotidien façon Illustrator : panneau Transformation, isolation, sélection directe dans les groupes, Sélection › Même, modes de fusion, styles de texte, recoloration, effets modifiables |
 | 0.6.0 | Fleur | Formes dynamiques, calques en dossiers, Joindre / Moyenne, outil Dégradé, styles graphiques, export des éléments, répétition modifiable, habillage du texte |
 | 0.7.0 | Pétale | Nouvelle identité : Chloe’s Touch, monogramme C·T, palette rose / rouge, Bodoni Moda |
+| 0.9.0 | Nectar | Synchronisation des projets entre appareils (Supabase), filet de sécurité |
 | 0.8.0 | Pollen | Polices Google + Fontshare, unités en mm, mesures, détourage 100 % navigateur, sauvegarde en fichier, recherche ⌘K, contrôle avant impression |
 | 1.0.0 | Fruit | *(prévue)* Version complète et stable |
 
 ## ✅ Publié
+**0.9.0 « Nectar » — décembre 2026**
+- Synchronisation des projets entre appareils (galerie › « Synchroniser ») : connexion par lien magique ou code reçu par e-mail, sans mot de passe ; réservée aux adresses autorisées (liste côté serveur), aucune création de compte depuis l'app
+- Premier envoi automatique de tous les projets de l'appareil ; ensuite envoi quelques secondes après chaque modification, récupération à l'ouverture, au retour de la connexion et toutes les 2 minutes ; fonctionne hors ligne et rattrape ensuite
+- Conflits : la version la plus récente gagne, l'autre est gardée en « … (autre appareil) » ; suppressions propagées
+- Verrou par empreinte : projets envoyés chiffrés sur l'appareil, verrou partagé entre appareils (même empreinte via le trousseau iCloud ou code de secours) ; porte de sortie « ne pas utiliser le verrou ici »
+- Filet de sécurité : avant que la synchro remplace ou supprime un projet sur un appareil, la version locale y est gardée 30 jours (3 versions par projet), restaurable en un clic
+- Pastille d'état sur le nom du projet (à jour, en cours, hors ligne, erreur)
+
 **0.8.0 « Pollen » — décembre 2026**
 - Navigateur de polices (tuile Texte, bouton « Aa » du rail, ⌘⇧F) : ~1 900 polices Google Fonts + ~100 polices pro Fontshare, gratuites même en usage commercial ; recherche, sources, catégories, aperçu avec son propre texte, favoris ★, récentes ; la police s'applique sans fermer la fenêtre
 - Polices sûres à l'ouverture : polices d'un projet chargées dès l'ouverture, police introuvable signalée avec un remplaçant proposé
@@ -125,4 +134,4 @@ Numérotation `majeure.mineure.correctif` ; chaque version mineure porte le nom 
 ## 📋 Non retenues pour l'instant
 | Feature | Notes |
 | --- | --- |
-| Synchro entre appareils & lien de partage | Netlify Functions + Netlify Blobs ; vérification de la passkey côté serveur |
+| Lien de partage public d'un projet | La synchro existe (0.9.0) ; un lien en lecture seule demanderait un accès public contrôlé |

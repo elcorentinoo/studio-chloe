@@ -42,7 +42,7 @@
    ========================================================================== */
 
 /** Version de l'application (affichée dans l'aide ; voir ROADMAP.md › Versions) */
-const APP_VERSION = Object.freeze({ number: '0.8.0', name: 'Pollen' });
+const APP_VERSION = Object.freeze({ number: '0.9.0', name: 'Nectar' });
 
 /**
  * ✂️ DÉTOURAGE IA — 100 % dans le navigateur (aucun service externe, aucune clé)

@@ -58,6 +58,7 @@ Pendant un aperçu (fenêtres d'effets), `History.flush()` puis `History.restori
 - `preflight.js` — contrôle avant impression (`Preflight.scan/open`, automatique avant un export PDF)
 - `palette.js` — recherche ⌘K (`Palette` : commandes choisies + `Tools` + boutons visibles)
 - `cutout-worker.js` — worker du détourage (onnxruntime-web)
+- `sync.js` — `Sync` : synchronisation Supabase (projet **bYOUdget** `pzskvizrlaizfwylqemp`, tables `ct_projects` / `ct_settings` / `ct_allowlist`, fonction `ct_is_allowed()`, stockage privé `chloes-touch/<user_id>/<id>.json`), lien magique / code OTP (`shouldCreateUser: false`), conflits « (autre appareil) », filet de sécurité (`meta` › `sync-trash:*`), verrou partagé (`ct_settings.vault`). Bibliothèque : `vendor/supabase-js-2.120.0/` (chargée seulement si la synchro est activée). Clé « publishable » dans le code : normal, les règles d'accès protègent. **Ne jamais perdre de projet** : toute écriture venue du serveur passe par `snapshot()` avant.
 - `typography.js` — `FontCatalog` (Google Fonts via Fontsource + Fontshare, favoris, récentes, `fileURL` pour vectoriser les polices Fontshare) et `FontGuard` (polices du document à l'ouverture)
 
 Performances : `ImagePool` (app.js) — l'historique référence les images (`pool:N`) au lieu de les recopier ; `ImagePool.expand()` avant toute sortie (sauvegarde projet). Les formes simples n'ont pas de cache objet (`objectCaching = false`).

@@ -35,6 +35,9 @@ Liste complète dans l'app : bouton **i** (ou touche **?**).
 
 Les projets sont sauvegardés automatiquement dans le navigateur (IndexedDB), chiffrables par empreinte. Feuille de route : `ROADMAP.md`.
 
+## Synchronisation entre appareils
+Galerie › « Synchroniser » : connexion par e-mail (lien magique ou code), projets copiés en ligne dans le projet Supabase « bYOUdget » (tables `ct_*`, stockage privé `chloes-touch`), réservée aux adresses de `ct_allowlist`. Ajouter une adresse : `insert into public.ct_allowlist (email) values ('adresse@exemple.fr');` (le compte doit déjà exister dans Supabase › Authentication).
+
 ## Détourage
 - **100 % dans le navigateur, sans service externe ni clé** : modèle ISNet (Apache-2.0, `models/`, 46 Mo, voir `models/README.md`) exécuté par onnxruntime-web (MIT, `vendor/`) dans un Web Worker (`js/cutout-worker.js`). L'image ne quitte pas l'appareil ; le modèle est téléchargé au premier détourage puis gardé en cache (« chloes-touch-models »).
 

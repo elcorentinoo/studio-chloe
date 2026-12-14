@@ -236,9 +236,79 @@ const SNAP_PX = 6;
 const RULER_PX = 20;
 const GUIDE_COLOR = '#e0457b';
 
+const MEASURE_COLOR = '#c73527';
+
 const Guides = {
   prefs: { snap: true, grid: false, rulers: false },
   lines: [], // { axis: 'x' | 'y', value }
+  measures: [], // écarts avec les voisins : { axis, from, to, at, equal }
+
+  /**
+   * Maj + glisser : le déplacement reste horizontal, vertical ou à 45°
+   * (comme Illustrator). Renvoie l'axe bloqué : 'x', 'y', 'both' (diagonale) ou null.
+   */
+  constrain(target, e, transform) {
+    const o = transform?.original;
+    if (!e?.shiftKey || !o) return null;
+    const dx = target.left - o.left;
+    const dy = target.top - o.top;
+    if (!dx && !dy) return null;
+    const step = Math.PI / 4;
+    const a = Math.round(Math.atan2(dy, dx) / step) * step;
+    const horizontal = Math.abs(Math.sin(a)) < 0.01;
+    const vertical = Math.abs(Math.cos(a)) < 0.01;
+    if (horizontal) { target.set({ top: o.top }); return 'y'; }
+    if (vertical) { target.set({ left: o.left }); return 'x'; }
+    const dist = dx * Math.cos(a) + dy * Math.sin(a); // projection sur la diagonale
+    target.set({ left: o.left + dist * Math.cos(a), top: o.top + dist * Math.sin(a) });
+    return 'both';
+  },
+
+  /**
+   * Écarts avec les objets voisins (même rangée / même colonne) et
+   * aimantation « espacements égaux » quand l'objet est presque centré
+   * entre deux voisins. Renvoie la correction à appliquer { dx, dy }.
+   */
+  spacing(r, exclude, threshold, { lockX, lockY }) {
+    const right = r.left + r.width;
+    const bottom = r.top + r.height;
+    let left = null; let rightN = null; let up = null; let down = null;
+    canvas.getObjects().forEach((o) => {
+      if (exclude.has(o) || !o.visible || o.excludeFromExport) return;
+      const b = o.getBoundingRect(true, true);
+      const bRight = b.left + b.width;
+      const bBottom = b.top + b.height;
+      const sameRow = b.top < bottom && bBottom > r.top;
+      const sameCol = b.left < right && bRight > r.left;
+      if (sameRow && bRight <= r.left + 0.5 && (!left || bRight > left.edge)) left = { edge: bRight, b };
+      if (sameRow && b.left >= right - 0.5 && (!rightN || b.left < rightN.edge)) rightN = { edge: b.left, b };
+      if (sameCol && bBottom <= r.top + 0.5 && (!up || bBottom > up.edge)) up = { edge: bBottom, b };
+      if (sameCol && b.top >= bottom - 0.5 && (!down || b.top < down.edge)) down = { edge: b.top, b };
+    });
+    let dx = 0;
+    let dy = 0;
+    if (!lockX && left && rightN) {
+      const diff = (rightN.edge - right) - (r.left - left.edge);
+      if (Math.abs(diff) / 2 <= threshold) dx = diff / 2;
+    }
+    if (!lockY && up && down) {
+      const diff = (down.edge - bottom) - (r.top - up.edge);
+      if (Math.abs(diff) / 2 <= threshold) dy = diff / 2;
+    }
+    // Lignes de mesure (après correction)
+    const L = r.left + dx; const Rr = right + dx; const T = r.top + dy; const B = bottom + dy;
+    const midY = (a) => (Math.max(T, a.b.top) + Math.min(B, a.b.top + a.b.height)) / 2;
+    const midX = (a) => (Math.max(L, a.b.left) + Math.min(Rr, a.b.left + a.b.width)) / 2;
+    const equalX = Boolean(left && rightN && Math.abs((rightN.edge - Rr) - (L - left.edge)) < 0.5);
+    const equalY = Boolean(up && down && Math.abs((down.edge - B) - (T - up.edge)) < 0.5);
+    this.measures = [];
+    const near = (gap) => gap > 0.5 && gap * canvas.getZoom() < 400; // voisins proches seulement
+    if (left && near(L - left.edge)) this.measures.push({ axis: 'x', from: left.edge, to: L, at: midY(left), equal: equalX });
+    if (rightN && near(rightN.edge - Rr)) this.measures.push({ axis: 'x', from: Rr, to: rightN.edge, at: midY(rightN), equal: equalX });
+    if (up && near(T - up.edge)) this.measures.push({ axis: 'y', from: up.edge, to: T, at: midX(up), equal: equalY });
+    if (down && near(down.edge - B)) this.measures.push({ axis: 'y', from: B, to: down.edge, at: midX(down), equal: equalY });
+    return { dx, dy };
+  },
 
   loadPrefs() {
     try { Object.assign(this.prefs, JSON.parse(localStorage.getItem('studio-chloe-guides') || '{}')); } catch { /* ignoré */ }
@@ -247,8 +317,12 @@ const Guides = {
     try { localStorage.setItem('studio-chloe-guides', JSON.stringify(this.prefs)); } catch { /* ignoré */ }
   },
 
-  onMoving({ target }) {
+  onMoving({ target, e, transform }) {
     this.lines = [];
+    this.measures = [];
+    const locked = this.constrain(target, e, transform);
+    if (locked) target.setCoords();
+    if (locked === 'both') return; // diagonale à 45° : pas d'aimantation qui la casserait
     if (!this.prefs.snap && !this.prefs.grid) return;
     const zoom = canvas.getZoom();
     const threshold = SNAP_PX / zoom;
@@ -279,15 +353,20 @@ const Guides = {
     let dx = 0;
     let dy = 0;
     if (this.prefs.snap) {
-      const hx = best([r.left, r.left + r.width / 2, r.left + r.width], xs);
-      const hy = best([r.top, r.top + r.height / 2, r.top + r.height], ys);
+      const hx = locked === 'x' ? null : best([r.left, r.left + r.width / 2, r.left + r.width], xs);
+      const hy = locked === 'y' ? null : best([r.top, r.top + r.height / 2, r.top + r.height], ys);
       if (hx) { dx = hx.d; this.lines.push({ axis: 'x', value: hx.value }); }
       if (hy) { dy = hy.d; this.lines.push({ axis: 'y', value: hy.value }); }
+      // Espacements égaux entre deux voisins (si aucun alignement n'a accroché sur cet axe)
+      const shifted = { left: r.left + dx, top: r.top + dy, width: r.width, height: r.height };
+      const eq = this.spacing(shifted, exclude, threshold, { lockX: Boolean(hx) || locked === 'x', lockY: Boolean(hy) || locked === 'y' });
+      dx += eq.dx;
+      dy += eq.dy;
     }
     // Grille : seulement sur l'axe où aucun guide n'a accroché
     if (this.prefs.grid) {
-      if (!dx) dx = Math.round(r.left / GRID_SIZE) * GRID_SIZE - r.left;
-      if (!dy) dy = Math.round(r.top / GRID_SIZE) * GRID_SIZE - r.top;
+      if (!dx && locked !== 'x') dx = Math.round(r.left / GRID_SIZE) * GRID_SIZE - r.left;
+      if (!dy && locked !== 'y') dy = Math.round(r.top / GRID_SIZE) * GRID_SIZE - r.top;
     }
     if (dx || dy) {
       target.set({ left: target.left + dx, top: target.top + dy });
@@ -296,9 +375,53 @@ const Guides = {
   },
 
   clear() {
-    if (!this.lines.length) return;
+    if (!this.lines.length && !this.measures.length) return;
     this.lines = [];
+    this.measures = [];
     canvas.requestRenderAll();
+  },
+
+  /** Écarts avec les voisins : trait, petites butées et valeur dans l'unité du document */
+  drawMeasures(ctx, v) {
+    if (!this.measures.length) return;
+    const zoom = v[0];
+    ctx.save();
+    ctx.font = '600 10px Inter, system-ui, sans-serif';
+    ctx.textBaseline = 'middle';
+    this.measures.forEach(({ axis, from, to, at, equal }) => {
+      const color = equal ? '#d9474f' : MEASURE_COLOR;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1;
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      let lx; let ly;
+      if (axis === 'x') {
+        const y = Math.round(at * zoom + v[5]) + 0.5;
+        const x1 = from * zoom + v[4]; const x2 = to * zoom + v[4];
+        ctx.moveTo(x1, y); ctx.lineTo(x2, y);
+        ctx.moveTo(x1, y - 4); ctx.lineTo(x1, y + 4);
+        ctx.moveTo(x2, y - 4); ctx.lineTo(x2, y + 4);
+        lx = (x1 + x2) / 2; ly = y - 11;
+      } else {
+        const x = Math.round(at * zoom + v[4]) + 0.5;
+        const y1 = from * zoom + v[5]; const y2 = to * zoom + v[5];
+        ctx.moveTo(x, y1); ctx.lineTo(x, y2);
+        ctx.moveTo(x - 4, y1); ctx.lineTo(x + 4, y1);
+        ctx.moveTo(x - 4, y2); ctx.lineTo(x + 4, y2);
+        lx = x + 6; ly = (y1 + y2) / 2;
+      }
+      ctx.stroke();
+      const label = Units.format(to - from);
+      const w = ctx.measureText(label).width + 8;
+      const bx = axis === 'x' ? lx - w / 2 : lx;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(bx, ly - 8, w, 16, 4); else ctx.rect(bx, ly - 8, w, 16);
+      ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.fillText(label, bx + 4, ly + 0.5);
+    });
+    ctx.restore();
   },
 
   /** Grille dessinée sur la page, sous les objets */
@@ -353,12 +476,18 @@ const Guides = {
       ctx.restore();
     }
 
+    this.drawMeasures(ctx, v);
     if (this.prefs.rulers) this.drawRulers(ctx, v, zoom, w, h);
   },
 
   drawRulers(ctx, v, zoom, w, h) {
-    const steps = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000];
-    const step = steps.find((s) => s * zoom >= 50) || 5000;
+    // Graduations dans l'unité du document : pas « ronds » (1, 2, 5, 10…) d'au moins 50 px à l'écran
+    const unit = Units.unit();
+    const pxPerUnit = Units.toPx(1, unit);
+    const steps = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000];
+    const stepU = steps.find((s) => s * pxPerUnit * zoom >= 50) || 5000;
+    const step = stepU * pxPerUnit; // en px du document
+    const label = (px) => Units.number(px / pxPerUnit, 2);
     const dark = document.documentElement.dataset.theme === 'dark';
     ctx.save();
     ctx.fillStyle = dark ? 'rgba(36, 18, 20, 0.92)' : 'rgba(250, 251, 244, 0.94)';
@@ -386,7 +515,7 @@ const Guides = {
       const sx = Math.round(x * zoom + v[4]) + 0.5;
       if (sx < RULER_PX) continue;
       ctx.moveTo(sx, RULER_PX); ctx.lineTo(sx, RULER_PX - 8);
-      ctx.fillText(String(x), sx + 3, 10);
+      ctx.fillText(label(x), sx + 3, 10);
       const half = Math.round((x + step / 2) * zoom + v[4]) + 0.5;
       ctx.moveTo(half, RULER_PX); ctx.lineTo(half, RULER_PX - 4);
     }
@@ -398,11 +527,12 @@ const Guides = {
       ctx.save();
       ctx.translate(10, sy + 3);
       ctx.rotate(-Math.PI / 2);
-      ctx.fillText(String(y), -ctx.measureText(String(y)).width - 3, 0);
+      ctx.fillText(label(y), -ctx.measureText(label(y)).width - 3, 0);
       ctx.restore();
       const half = Math.round((y + step / 2) * zoom + v[5]) + 0.5;
       ctx.moveTo(RULER_PX, half); ctx.lineTo(RULER_PX - 4, half);
     }
+    ctx.fillText(UNIT_INFO[unit].label, 3, 13); // unité dans le coin
     ctx.moveTo(0, RULER_PX + 0.5); ctx.lineTo(w, RULER_PX + 0.5);
     ctx.moveTo(RULER_PX + 0.5, 0); ctx.lineTo(RULER_PX + 0.5, h);
     ctx.stroke();

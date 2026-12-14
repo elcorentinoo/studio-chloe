@@ -75,6 +75,8 @@ const PageFormat = {
   /** Applique un format à la page courante */
   apply(format, { adapt = true } = {}) {
     const next = { width: Math.round(format.w), height: Math.round(format.h), ...(format.dpi ? { dpi: format.dpi } : {}) };
+    if (state.page.unit) next.unit = state.page.unit; // l'unité choisie suit le document
+    if (next.unit && next.unit !== 'px' && !next.dpi && state.page.dpi) next.dpi = state.page.dpi;
     if (adapt && canvas.getObjects().length) this.magicResize(state.page, next);
     state.page = next;
     Viewport.fit();
@@ -82,7 +84,7 @@ const PageFormat = {
     canvas.requestRenderAll();
     History.commit();
     Page.sync();
-    toast(`Format : ${pageFormatLabel()} (${next.width} × ${next.height})`, 'success');
+    toast(`Format : ${pageFormatLabel()} (${Units.format(next.width, { suffix: false })} × ${Units.format(next.height)})`, 'success');
   },
 
   /** Crée une copie du projet dans ce format (redimensionnement magique) */
@@ -101,8 +103,10 @@ const PageFormat = {
   open() {
     if (!this.sheet) this.build();
     this.selected = PAGE_FORMATS.find((f) => f.w === state.page.width && f.h === state.page.height) || null;
-    this.sheet.$('#format-w').value = state.page.width;
-    this.sheet.$('#format-h').value = state.page.height;
+    this.customUnit = Units.unit();
+    this.syncCustomUnit();
+    this.sheet.$('#format-w').value = Units.number(Units.toUnit(state.page.width, this.customUnit), 2);
+    this.sheet.$('#format-h').value = Units.number(Units.toUnit(state.page.height, this.customUnit), 2);
     this.highlight();
     this.sheet.open();
   },
@@ -123,13 +127,16 @@ const PageFormat = {
         ${groups.map((g) => `<div><h3 class="sheet-section">${g}</h3><div class="grid-cards">
           ${PAGE_FORMATS.map((f, i) => (f.group === g ? card(f, i) : '')).join('')}</div></div>`).join('')}
         <div>
-          <h3 class="sheet-section">Sur mesure (px)</h3>
+          <h3 class="sheet-section">Sur mesure</h3>
+          <div class="segmented segmented-sm" role="group" aria-label="Unité de la taille sur mesure" id="format-unit">
+            <button type="button" data-cunit="px">px</button><button type="button" data-cunit="mm">mm</button><button type="button" data-cunit="cm">cm</button>
+          </div>
           <div class="custom-size">
-            <input class="input" type="number" id="format-w" min="16" max="10000" aria-label="Largeur">
+            <input class="input" type="text" inputmode="decimal" id="format-w" aria-label="Largeur">
             <button class="chip chip-icon" type="button" id="format-swap" title="Inverser largeur et hauteur" aria-label="Inverser">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg>
             </button>
-            <input class="input" type="number" id="format-h" min="16" max="10000" aria-label="Hauteur">
+            <input class="input" type="text" inputmode="decimal" id="format-h" aria-label="Hauteur">
           </div>
         </div>
         <label class="check check-strong"><input type="checkbox" id="format-adapt" checked> Adapter le contenu au nouveau format (redimensionnement magique)</label>`,
@@ -140,9 +147,21 @@ const PageFormat = {
     const $s = this.sheet.$;
     this.sheet.$$('[data-format]').forEach((b) => b.addEventListener('click', () => {
       this.selected = PAGE_FORMATS[Number(b.dataset.format)];
-      $s('#format-w').value = this.selected.w;
-      $s('#format-h').value = this.selected.h;
+      // Taille affichée dans l'unité choisie (résolution du format : 300 dpi impression, 96 écran)
+      const dpi = this.selected.dpi || 96;
+      const show = (px) => (this.customUnit === 'px' ? px : Units.number((px / dpi) * 25.4 / (this.customUnit === 'cm' ? 10 : 1), 2));
+      $s('#format-w').value = show(this.selected.w);
+      $s('#format-h').value = show(this.selected.h);
       this.highlight();
+    }));
+    this.sheet.$$('[data-cunit]').forEach((b) => b.addEventListener('click', () => {
+      const read = chosen();
+      this.customUnit = b.dataset.cunit;
+      this.syncCustomUnit();
+      const dpi = read.dpi || 96;
+      const show = (px) => (this.customUnit === 'px' ? Math.round(px) : Units.number((px / dpi) * 25.4 / (this.customUnit === 'cm' ? 10 : 1), 2));
+      $s('#format-w').value = show(read.w);
+      $s('#format-h').value = show(read.h);
     }));
     ['#format-w', '#format-h'].forEach((id) => $s(id).addEventListener('input', () => { this.selected = null; this.highlight(); }));
     $s('#format-swap').addEventListener('click', () => {
@@ -152,10 +171,19 @@ const PageFormat = {
       this.selected = null;
       this.highlight();
     });
+    // Taille saisie → px. En mm / cm, le format est créé à 300 dpi (qualité impression).
     const chosen = () => {
-      const w = clamp(Number($s('#format-w').value) || 0, 16, 10000);
-      const h = clamp(Number($s('#format-h').value) || 0, 16, 10000);
-      return this.selected && this.selected.w === w && this.selected.h === h ? this.selected : { w, h, label: `${w} × ${h}` };
+      if (this.selected) return this.selected;
+      const u = this.customUnit || 'px';
+      const dpi = u === 'px' ? null : 300;
+      const toPx = (raw) => {
+        const v = Number(String(raw).replace(',', '.')) || 0;
+        return u === 'px' ? v : ((u === 'cm' ? v * 10 : v) / 25.4) * dpi;
+      };
+      const w = Math.round(clamp(toPx($s('#format-w').value), 16, 20000));
+      const h = Math.round(clamp(toPx($s('#format-h').value), 16, 20000));
+      const label = u === 'px' ? `${w} × ${h}` : `${$s('#format-w').value} × ${$s('#format-h').value} ${u}`;
+      return { w, h, label, ...(dpi ? { dpi } : {}) };
     };
     $s('#format-apply').addEventListener('click', () => {
       this.apply(chosen(), { adapt: $s('#format-adapt').checked });
@@ -165,6 +193,10 @@ const PageFormat = {
       this.sheet.close();
       this.duplicateAs(chosen());
     });
+  },
+
+  syncCustomUnit() {
+    this.sheet.$$('[data-cunit]').forEach((b) => b.classList.toggle('is-active', b.dataset.cunit === this.customUnit));
   },
 
   highlight() {
@@ -204,7 +236,10 @@ const Page = {
     Hooks.on('docLoaded', () => this.sync());
   },
   sync() {
-    this.el.querySelector('#page-format-note').textContent = `${pageFormatLabel()} · ${state.page.width} × ${state.page.height} px`;
+    const size = Units.unit() === 'px'
+      ? `${state.page.width} × ${state.page.height} px`
+      : `${Units.format(state.page.width, { suffix: false })} × ${Units.format(state.page.height)} · ${Units.dpi()} dpi`;
+    this.el.querySelector('#page-format-note').textContent = `${pageFormatLabel()} · ${size}`;
   },
 };
 

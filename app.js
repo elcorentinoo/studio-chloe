@@ -1827,6 +1827,7 @@ const Doc = {
         ? { width: data.page.width, height: data.page.height }
         : { width: Math.round(canvas.getWidth()), height: Math.round(canvas.getHeight()) };
       if (data.page?.dpi) state.page.dpi = data.page.dpi; // format d'impression (300 dpi) conservé
+      if (data.page?.unit) state.page.unit = data.page.unit; // unité du document (px, mm, cm)
       Object.entries(this.extras).forEach(([key, ext]) => ext.load(data[key]));
       refreshFonts();
       canvas.requestRenderAll();

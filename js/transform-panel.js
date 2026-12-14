@@ -4,7 +4,8 @@
  *
  *  Comme le panneau Transformation d'Illustrator :
  *    - point de référence à 9 positions (coins, milieux, centre) ;
- *    - X, Y : position de ce point, en px du document ;
+ *    - X, Y : position de ce point, dans l'unité du document (px, mm, cm —
+ *      js/units.js) ; on peut aussi taper « 50mm », « 2 cm », « 300px » ;
  *    - L, H : largeur et hauteur de l'objet (cadenas : proportions liées) ;
  *    - angle de rotation, autour du point de référence.
  *  Les valeurs suivent l'objet en direct pendant qu'on le déplace.
@@ -53,6 +54,11 @@ const TransformPanel = {
     try { return Function(`"use strict";return (${txt});`)(); } catch { return NaN; }
   },
 
+  /** Saisie → valeur interne (px pour X / Y / L / H, degrés pour l'angle) */
+  read(field, raw) {
+    return field === 'angle' ? this.evaluate(raw) : Units.parse(raw);
+  },
+
   set(field, value) {
     const o = this.target();
     if (!o || !Number.isFinite(value)) { this.sync(); return; }
@@ -82,8 +88,11 @@ const TransformPanel = {
     this.el = html(`
       <section class="tile tile-transform" id="section-transform" hidden>
         <div class="tf-grid">
-          <div class="tf-ref" role="group" aria-label="Point de référence">
-            ${[0, 0.5, 1].map((y) => [0, 0.5, 1].map((x) => `<button type="button" data-ref="${x},${y}" aria-label="Référence ${x * 100} % / ${y * 100} %"></button>`).join('')).join('')}
+          <div class="tf-ref-col">
+            <div class="tf-ref" role="group" aria-label="Point de référence">
+              ${[0, 0.5, 1].map((y) => [0, 0.5, 1].map((x) => `<button type="button" data-ref="${x},${y}" aria-label="Référence ${x * 100} % / ${y * 100} %"></button>`).join('')).join('')}
+            </div>
+            <button class="tf-unit" type="button" id="tf-unit" title="Unité du document (cliquer pour changer)"></button>
           </div>
           <div class="tf-fields">
             ${field('x', 'X', 'Position horizontale du point de référence')}
@@ -104,8 +113,13 @@ const TransformPanel = {
       this.sync();
     }));
     this.el.querySelector('#tf-lock').addEventListener('click', () => { this.lock = !this.lock; this.sync(); });
+    // px → mm → cm → px
+    this.el.querySelector('#tf-unit').addEventListener('click', () => {
+      const order = Object.keys(UNIT_INFO);
+      Units.set(order[(order.indexOf(Units.unit()) + 1) % order.length]);
+    });
     this.el.querySelectorAll('[data-tf]').forEach((input) => {
-      const commit = () => this.set(input.dataset.tf, this.evaluate(input.value));
+      const commit = () => this.set(input.dataset.tf, this.read(input.dataset.tf, input.value));
       input.addEventListener('change', commit);
       input.addEventListener('keydown', (e) => {
         e.stopPropagation(); // pas de raccourcis d'outils pendant la saisie
@@ -113,13 +127,15 @@ const TransformPanel = {
         if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
           e.preventDefault();
           const step = (e.shiftKey ? 10 : 1) * (e.key === 'ArrowUp' ? 1 : -1);
-          const v = this.evaluate(input.value);
-          if (Number.isFinite(v)) { input.value = this.fmt(v + step); commit(); }
+          const angle = input.dataset.tf === 'angle';
+          const v = angle ? this.evaluate(input.value) : Units.toUnit(Units.parse(input.value)); // pas de 1 dans l'unité affichée
+          if (Number.isFinite(v)) { input.value = angle ? this.fmt(v + step) : Units.number(v + step, 3); commit(); }
         }
       });
       input.addEventListener('focus', () => input.select());
     });
     Hooks.on('sync', () => this.sync());
+    Hooks.on('unitChange', () => this.sync());
     ['object:moving', 'object:scaling', 'object:rotating', 'object:skewing', 'object:modified'].forEach((evt) => canvas.on(evt, () => this.sync()));
   },
 
@@ -132,9 +148,13 @@ const TransformPanel = {
     const p = this.refPoint(o);
     const { w, h } = this.size(o);
     const values = { x: p.x, y: p.y, w, h, angle: o.angle || 0 };
+    const unit = Units.unit();
+    const decimals = UNIT_INFO[unit].panelDecimals;
     this.el.querySelectorAll('[data-tf]').forEach((input) => {
-      if (document.activeElement !== input) input.value = this.fmt(values[input.dataset.tf]);
+      const k = input.dataset.tf;
+      if (document.activeElement !== input) input.value = k === 'angle' ? this.fmt(values[k]) : Units.number(Units.toUnit(values[k]), decimals);
     });
+    this.el.querySelector('#tf-unit').textContent = UNIT_INFO[unit].label;
     this.el.querySelectorAll('[data-ref]').forEach((b) => b.classList.toggle('is-active', b.dataset.ref === `${this.ref.x},${this.ref.y}`));
     const lock = this.el.querySelector('#tf-lock');
     lock.classList.toggle('is-active', this.lock);

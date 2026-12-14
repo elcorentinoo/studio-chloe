@@ -180,7 +180,8 @@ const TextPro = {
     const style = styleRaw === 'italic' ? 'italic' : 'normal';
     const tries = [[weight, style], [weight, 'normal'], [400, style], [400, 'normal']];
     for (const [w, s] of tries) {
-      const url = this.fontURL(family, w, s);
+      // Police Fontshare : fichier TTF / WOFF trouvé via leur feuille CSS ; sinon Fontsource (Google)
+      const url = (await FontCatalog.fileURL?.(String(family || '').split(',')[0].replace(/["']/g, '').trim(), w, s)) || this.fontURL(family, w, s);
       if (!(url in this.fontCache)) {
         this.fontCache[url] = fetch(url).then((r) => (r.ok ? r.arrayBuffer() : null)).then((buf) => (buf ? window.opentype.parse(buf) : null)).catch(() => null);
       }
